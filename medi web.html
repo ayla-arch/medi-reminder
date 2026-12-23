@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medi-Reminder</title>
+<meta name="description" content="Keep track of the pills in each tube and when the next one is due.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* ---------- Colours and base ---------- */
+:root {
+  --paper: #fffcef;
+  --card: #fffffa;
+  --ink: #0c1b4d;
+  --ink-soft: #4b5478;
+  --violet: #4a20b0;
+  --violet-pale: #ece6fa;
+  --ochre: #a5650a;
+  --berry: #ad2450;
+  --line: 2.5px solid var(--ink);
+  --radius: 6px;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 17px/1.45 "Atkinson Hyperlegible Next", "Trebuchet MS", system-ui, sans-serif;
+}
+h1, h2, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 2px; }
+
+.screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 440px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: 24px;
+  overflow: hidden;
+}
+@media (min-width: 640px) {
+  body { padding: 32px 0; }
+  .screen { min-height: 800px; border: var(--line); border-radius: var(--radius); }
+}
+
+/* ---------- Buttons and fields ---------- */
+.btn {
+  min-height: 48px;
+  padding: 10px 20px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.btn:hover { background: var(--violet); border-color: var(--violet); }
+.btn.plain { background: transparent; color: var(--ink); }
+.btn.plain:hover { background: var(--violet-pale); border-color: var(--ink); }
+.btn:disabled { opacity: .55; cursor: default; }
+.link {
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--violet);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+}
+.icon:hover { background: var(--violet-pale); }
+.icon svg { width: 22px; height: 22px; }
+svg.stroke { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.field { display: block; margin-top: 16px; }
+.field > span, .legend { display: block; margin-bottom: 4px; font-size: 15px; font-weight: 600; }
+.field input, .times input {
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+input::placeholder { color: var(--violet); opacity: .8; }
+.error { margin-top: 14px; color: var(--berry); font-weight: 600; }
+
+/* ---------- Login page ---------- */
+.welcome { margin-top: 36px; font-size: 24px; font-weight: 600; line-height: 1.2; }
+.welcome b { display: block; margin: 4px 0 0 28px; font-size: clamp(32px, 10.4vw, 46px); font-weight: 800; white-space: nowrap; letter-spacing: -.02em; line-height: 1.05; }
+.auth { position: relative; z-index: 1; margin-top: 40px; }
+.auth .intro { color: var(--violet); }
+.password { position: relative; }
+.password input { padding-right: 72px; }
+.password .link { position: absolute; right: 12px; bottom: 5px; }
+.auth .btn { width: 100%; margin-top: 22px; }
+.switch { margin-top: 10px; text-align: center; }
+.newuser { margin-top: 16px; padding: 14px; border: 2px dashed var(--violet); border-radius: var(--radius); background: var(--violet-pale); }
+.newuser .btn { margin-top: 10px; }
+.pile { flex: 1 0 190px; display: flex; align-items: flex-end; margin: 16px -24px -24px; }
+.pile svg { display: block; width: 100%; }
+.pile .drop { animation: drop .55s cubic-bezier(.3, .9, .5, 1.1) backwards; }
+@keyframes drop { from { transform: translateY(-160px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pile .drop { animation: none; } }
+
+/* ---------- Main page ---------- */
+.top { position: relative; display: flex; justify-content: flex-end; margin: -8px -8px 0 0; }
+.avatar svg { width: 38px; height: 38px; }
+.hello { margin: 4px 0 28px; font-size: 32px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.tube { margin-bottom: 28px; }
+.tube h2 { margin-bottom: 4px; font-size: 15px; font-weight: 800; }
+.card { padding: 8px 14px 14px; border: var(--line); border-radius: var(--radius); background: var(--card); }
+.card.due { background: var(--violet-pale); }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.card .icon { margin-right: -11px; }
+.pill { min-width: 0; font-weight: 600; color: var(--violet); overflow-wrap: anywhere; }
+.next { padding: 8px 0 16px; text-align: center; }
+.next strong { display: block; font-size: 29px; font-weight: 800; line-height: 1.2; }
+.next span { color: var(--ink-soft); }
+.next .missed { display: block; margin-top: 4px; color: var(--berry); font-weight: 600; }
+.bar { height: 12px; border: 2px solid var(--violet); border-radius: 9px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--violet); transition: width .3s; }
+.stock { font-size: 15px; }
+.stock.low { color: var(--berry); font-weight: 600; }
+.card .row.foot { margin-top: 8px; }
+.card .btn { min-height: 44px; padding: 6px 16px; }
+
+.assistant { margin-top: auto; }
+.ask { display: flex; align-items: center; border: var(--line); border-radius: var(--radius); background: var(--card); }
+.ask:focus-within { outline: 3px solid var(--violet); outline-offset: 2px; }
+.ask input[type=text] { flex: 1; min-width: 0; min-height: 50px; padding: 0; border: 0; background: none; outline: 0; }
+.ask .listening { background: var(--berry); color: #fff; }
+.hint { margin-top: 8px; font-size: 15px; color: var(--ink-soft); }
+
+/* ---------- Pop-ups ---------- */
+dialog {
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 22px;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+}
+dialog::backdrop { background: rgb(12 27 77 / .5); }
+dialog h2 { font-size: 24px; font-weight: 800; }
+.note { margin-top: 10px; padding: 10px 12px; border-radius: var(--radius); background: var(--violet-pale); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+.changed input { border-color: var(--violet); background: var(--violet-pale); }
+.choice { display: flex; gap: 20px; margin-top: 14px; }
+.choice label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; }
+.choice input { width: 20px; height: 20px; accent-color: var(--violet); }
+.legend { margin-top: 16px; }
+.times > div { display: flex; gap: 6px; margin-bottom: 8px; }
+.actions { display: flex; gap: 12px; margin-top: 22px; }
+.actions .btn { flex: 1; }
+.toast {
+  position: fixed; left: 50%; top: 16px; z-index: 9; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px;
+  width: max-content; max-width: calc(100vw - 32px); padding: 10px 18px;
+  border-radius: var(--radius); background: var(--ink); color: var(--paper);
+}
+/* ---------- Device, chat, account ---------- */
+#deviceLine { margin: -22px 0 20px; color: var(--ink-soft); }
+#deviceLine::before { content: ""; display: inline-block; width: 11px; height: 11px; margin-right: 6px; border: 2px solid currentColor; border-radius: 50%; }
+#deviceLine.good::before { background: #1d7a4a; border-color: #1d7a4a; }
+#deviceLine.bad { color: var(--berry); }
+#deviceLine.bad::before { background: var(--berry); }
+.buttons { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 12px; }
+.card .foot { flex-wrap: wrap; }
+.buttons { margin-left: auto; }
+.chat { display: flex; flex-direction: column; gap: 8px; max-height: 260px; margin-bottom: 10px; overflow-y: auto; }
+.chat p { max-width: 88%; padding: 9px 13px; border-radius: var(--radius); white-space: pre-line; overflow-wrap: anywhere; }
+.chat .bot { align-self: flex-start; background: var(--violet-pale); }
+.chat .me { align-self: flex-end; background: var(--ink); color: var(--paper); }
+#account section { margin-top: 22px; padding-top: 18px; border-top: 2px solid var(--ink); }
+#account h3 { margin: 0 0 6px; font-size: 18px; font-weight: 800; }
+#account .btn { margin-top: 12px; }
+#account .wide { width: 100%; margin-top: 24px; }
+#account #test { margin-top: 14px; }
+.soft { color: var(--ink-soft); overflow-wrap: anywhere; }
+a { color: var(--violet); font-weight: 600; }
+.field select { width: 100%; min-height: 50px; padding: 8px 12px; border: var(--line); border-radius: var(--radius); background: var(--card); }
+#historyList { margin: 12px 0 0; padding: 0; list-style: none; }
+#historyList li { padding: 8px 0; border-top: 1px solid #0c1b4d33; }
+#historyList b, #historyList small { display: block; }
+#historyList small { color: var(--ink-soft); font-size: 15px; }
+</style>
+</head>
+<body>
+
+<!-- ================= LOGIN / SIGN UP ================= -->
+<main class="screen" id="authScreen" hidden>
+  <h1 class="welcome">Welcome to <b>Medi-Reminder</b></h1>
+
+  <form class="auth" id="loginForm" novalidate>
+    <p class="intro">Login to start...</p>
+    <label class="field"><span>Email or username</span>
+      <input name="login" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <div class="field password"><span id="lpw">Password</span>
+      <input name="password" type="password" autocomplete="current-password" aria-labelledby="lpw">
+      <button type="button" class="link" data-show>Show</button></div>
+    <p class="error" role="alert" hidden></p>
+    <div class="newuser" id="newUser" role="status" hidden>
+      <p></p>
+      <button type="button" class="btn" data-go="signup">Create new account</button>
+    </div>
+    <button class="btn" type="submit">Login</button>
+    <p class="switch">New user? <button type="button" class="link" data-go="signup">Sign up</button></p>
+  </form>
+
+  <form class="auth" id="signupForm" novalidate hidden>
+    <p class="intro">Create your account</p>
+    <label class="field"><span>Username</span>
+      <input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"></label>
+    <label class="field"><span>Email</span>
+      <input name="email" type="email" autocomplete="email"></label>
+    <div class="field password"><span id="spw">Password (at least 8 characters)</span>
+      <input name="password" type="password" autocomplete="new-password" aria-labelledby="spw">
+      <button type="button" class="link" data-show>Show</button></div>
+    <label class="field"><span>Repeat password</span>
+      <input name="confirm" type="password" autocomplete="new-password"></label>
+    <p class="error" role="alert" hidden></p>
+    <button class="btn" type="submit">Sign up</button>
+    <p class="switch">Already have an account? <button type="button" class="link" data-go="login">Login</button></p>
+  </form>
+
+  <div class="pile" id="pile" aria-hidden="true"></div>
+</main>
+
+<!-- ================= MAIN PAGE ================= -->
+<p class="screen" id="loading" hidden>Loading your tubes...</p>
+<main class="screen" id="mainScreen" hidden>
+  <div class="top">
+    <button class="icon avatar" id="avatar" aria-label="Your account and settings">
+      <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="20" cy="15.5" r="5.5" fill="currentColor"/><path d="M9.5 30c1-6 5.500-8 10.500-8s9.500 2 10.500 8c-6 5-15 5-21 0z" fill="currentColor"/></svg>
+    </button>
+  </div>
+  <h1 class="hello" id="hello"></h1>
+  <p id="deviceLine"><span id="deviceText" role="status"></span> <button class="link" id="connectNow" hidden>Connect</button></p>
+  <div id="tubes"></div>
+
+  <section class="assistant" aria-label="Assistant">
+    <div class="chat" id="chat" role="log" tabindex="0" aria-label="Chat" hidden></div>
+    <form class="ask" id="askForm">
+      <button type="button" class="icon" id="attach" aria-label="Attach a photo or document">
+        <svg class="stroke" viewBox="0 0 24 24"><path d="M20 11.500l-8.300 8.300a5.200 5.200 0 0 1-7.400-7.400l8.600-8.600a3.500 3.500 0 0 1 5 5l-8.500 8.500a1.700 1.700 0 0 1-2.500-2.500l7.800-7.800"/></svg>
+      </button>
+      <input type="text" id="askInput" placeholder="Ask me anything" aria-label="Ask me anything" autocomplete="off">
+      <button type="button" class="icon" id="mic" aria-label="Speak" aria-pressed="false">
+        <svg class="stroke" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      </button>
+      <button type="submit" class="icon" aria-label="Send">
+        <svg class="stroke" viewBox="0 0 24 24"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg>
+      </button>
+      <input type="file" id="file" accept="image/*,.pdf,.docx,.txt" hidden>
+    </form>
+    <p class="hint">Try: “Tube 1 is Vitamin C, 1 pill at 8am”</p>
+  </section>
+</main>
+
+<!-- ================= ACCOUNT ================= -->
+<dialog id="account" aria-labelledby="accName">
+  <div class="row"><h2 id="accName"></h2>
+    <button class="icon" id="closeAccount" aria-label="Close"><svg class="stroke" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p class="soft" id="accEmail"></p>
+
+  <section><h3>Device</h3>
+    <p id="deviceNow"></p>
+    <form id="pairForm" novalidate>
+      <div id="pairFields">
+        <label class="field"><span>Device ID</span><input name="deviceId" placeholder="MEDI-01" autocomplete="off" autocapitalize="characters"></label>
+        <label class="field"><span>Device key</span><input name="key" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <p class="error" role="alert" hidden></p>
+        <button class="btn" type="submit">Connect device</button>
+      </div>
+    </form>
+    <button class="btn plain" id="unpair">Disconnect</button>
+  </section>
+
+  <section><h3>WhatsApp reminders</h3>
+    <form id="waForm" novalidate>
+      <label class="field"><span>Phone number with country code</span><input name="phone" type="tel" placeholder="60123456789" autocomplete="tel"></label>
+      <label class="field"><span>Your CallMeBot API key</span><input name="key" type="password" autocomplete="off"></label>
+      <p class="error" role="alert" hidden></p>
+      <button class="btn" type="submit">Save WhatsApp</button>
+    </form>
+  </section>
+
+  <section><h3>Telegram</h3>
+    <p id="tgNow"></p>
+    <button class="btn" id="tgStart">Connect Telegram</button>
+    <div id="tgSteps" hidden>
+      <p>1. <a id="tgLink" target="_blank" rel="noopener">Open the bot</a> and press Start.</p>
+      <p>2. Come back here and press the button.</p>
+      <button class="btn" id="tgCheck">I pressed Start</button>
+    </div>
+    <button class="btn plain" id="tgOff" hidden>Turn off Telegram</button>
+  </section>
+  <button class="link" id="test">Send a test</button>
+
+  <section><h3>Voice language</h3>
+    <label class="field"><span>I speak to the assistant in</span>
+      <select id="voiceLang"><option value="en-US">English</option><option value="ms-MY">Bahasa Melayu</option><option value="zh-CN">中文</option><option value="ta-IN">தமிழ்</option></select></label>
+  </section>
+
+  <section><h3>History</h3>
+    <button class="btn plain" id="showHistory">Show history</button>
+    <ul id="historyList"></ul>
+  </section>
+  <button class="btn plain wide" id="logout">Log out</button>
+</dialog>
+
+<!-- ================= EDIT A TUBE ================= -->
+<dialog id="editor" aria-labelledby="editTitle">
+  <form id="editForm" novalidate>
+    <h2 id="editTitle"></h2>
+    <p class="note" id="editNote" hidden></p>
+    <div class="choice" id="tubeChoice" role="radiogroup" aria-label="Which tube">
+      <label><input type="radio" name="tube" value="0"> Tube 1</label>
+      <label><input type="radio" name="tube" value="1"> Tube 2</label>
+    </div>
+    <label class="field" data-f="name"><span>Pill name</span><input name="name" maxlength="60" autocomplete="off"></label>
+    <label class="field" data-f="perDose"><span>Pills each time</span><input name="perDose" type="number" min="1" max="10" step="1" inputmode="numeric"></label>
+    <div data-f="times">
+      <span class="legend">Times to take it</span>
+      <div class="times" id="times"></div>
+      <button type="button" class="link" id="addTime">Add another time</button>
+    </div>
+    <div class="pair">
+      <label class="field" data-f="left"><span>Pills left now</span><input name="left" type="number" min="0" step="1" inputmode="numeric"></label>
+      <label class="field" data-f="holds"><span>Pills when full</span><input name="holds" type="number" min="1" step="1" inputmode="numeric"></label>
+    </div>
+    <p class="error" role="alert" hidden></p>
+    <div class="actions">
+      <button type="button" class="btn plain" id="cancelEdit">Cancel</button>
+      <button type="submit" class="btn">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="confirm" aria-labelledby="confirmText">
+  <p id="confirmText"></p>
+  <form method="dialog" class="actions">
+    <button class="btn plain" value="no">Cancel</button>
+    <button class="btn" id="confirmYes" value="yes"></button>
+  </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   PASTE YOUR GOOGLE APPS SCRIPT WEB APP ADDRESS HERE (it ends in /exec).
+   This is the only thing to change. Never put API keys in this file:
+   anyone who visits the page can read it.
+   ===================================================================== */
+const API_URL = "https://script.google.com/macros/s/AKfycbw3MnPOQx87SKIoAjqUO7PhBLEJsHJXAWHgkGHtZX4f-f1fU0CX06WOFJhU8BYuq-odbQ/exec";
+
+const $ = id => document.getElementById(id);
+const HOUR = 3600;
+const POLL_SECONDS = 10;
+
+/* =====================================================================
+   1. TALKING TO THE SERVER
+   ===================================================================== */
+let token = null, state = null, clockGap = 0, lastOk = 0, reachable = true;
+try { token = localStorage.getItem("medi-token"); } catch { /* storage is blocked */ }
+function keepToken(t) {
+  token = t;
+  try { t ? localStorage.setItem("medi-token", t) : localStorage.removeItem("medi-token"); } catch { /* login lasts until the page closes */ }
+}
+async function api(action, data = {}) {
+  if (!API_URL) throw new Error("This page isn't connected to its server yet. Paste your Apps Script address into API_URL in index.html.");
+  const used = token;
+  let res;
+  try {
+    // A plain text body lets the browser call Apps Script directly.
+    const r = await fetch(API_URL, { method: "POST", body: JSON.stringify({ action, token, ...data }) });
+    res = await r.json();
+  } catch {
+    const e = new Error("Can't reach the server. Check your internet connection and try again.");
+    e.code = "offline";
+    throw e;
+  }
+  if (!res.ok) {
+    if (res.code === "login" && used && used === token) { signedOut(); }
+    const e = new Error(res.error);
+    e.code = res.code;
+    throw e;
+  }
+  return res;
+}
+const now = () => Math.floor(Date.now() / 1000) + clockGap;
+let stateId = 0;
+function useState(s) {
+  clockGap = s.now - Math.floor(Date.now() / 1000);
+  lastOk = Date.now(); reachable = true;
+  stateId++;
+  const before = JSON.stringify([state?.user, state?.tubes]);
+  state = { user: s.user, device: s.device, tubes: s.tubes, offset: s.offset };
+  checkDispense();
+  if (before !== JSON.stringify([state.user, state.tubes])) render(); else tick();
+}
+// Keeps the page in step with the device and the Sheet.
+let polling = false, nextPoll = 0;
+async function poll() {
+  if (polling || !token || !state || document.hidden) return;
+  polling = true;
+  const id = stateId;
+  try { const s = await api("state"); if (token && id === stateId) useState(s); }
+  catch (e) { if (e.code === "offline") { reachable = false; tick(); } }
+  polling = false;
+  nextPoll = Date.now() + (waiting ? 3 : POLL_SECONDS) * 1000;
+}
+setInterval(() => { tick(); if (Date.now() >= nextPoll) poll(); }, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) nextPoll = 0; });
+
+/* =====================================================================
+   2. LOGIN AND SIGN UP
+   ===================================================================== */
+const loginForm = $("loginForm"), signupForm = $("signupForm");
+const toHex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+
+// The password never leaves this page. Only a key made from it does.
+async function passwordKey(password, salt) {
+  if (!globalThis.crypto?.subtle) throw new Error("Open this page over https:// to login.");
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  return toHex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: enc.encode(salt), iterations: 310000 }, key, 256));
+}
+function showError(form, text) {
+  const p = form.querySelector(".error");
+  p.textContent = text || "";
+  p.hidden = !text;
+}
+function showAuth(which) {
+  $("mainScreen").hidden = true;
+  $("authScreen").hidden = false;
+  loginForm.hidden = which !== "login";
+  signupForm.hidden = which !== "signup";
+  $("newUser").hidden = true;
+  showError(loginForm); showError(signupForm);
+  if (!$("pile").firstChild) drawPile();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+  const typed = loginForm.login.value.trim();
+  showAuth(b.dataset.go);
+  if (b.dataset.go === "signup") {
+    if (typed) signupForm[typed.includes("@") ? "email" : "username"].value = typed;
+    signupForm.username.focus();
+  } else loginForm.login.focus();
+});
+document.querySelectorAll("[data-show]").forEach(b => b.onclick = () => {
+  const input = b.previousElementSibling, show = input.type === "password";
+  input.type = show ? "text" : "password";
+  b.textContent = show ? "Hide" : "Show";
+});
+loginForm.login.oninput = () => $("newUser").hidden = true;
+
+// Runs a form's work with its button showing progress, and shows any error in the form.
+async function submitWith(form, busyText, work) {
+  const btn = form.querySelector("[type=submit]"), label = btn.textContent;
+  if (btn.disabled) return;
+  showError(form);
+  btn.disabled = true; btn.textContent = busyText;
+  try { await work(); } catch (e) { showError(form, e.message); }
+  btn.disabled = false; btn.textContent = label;
+}
+function signedIn(s) { keepToken(s.token); chat = []; useState(s); showMain(); }
+
+loginForm.onsubmit = e => {
+  e.preventDefault();
+  submitWith(loginForm, "Logging in...", async () => {
+    const login = loginForm.login.value.trim(), password = loginForm.password.value;
+    $("newUser").hidden = true;
+    if (!login) throw new Error("Enter your email or username.");
+    const found = await api("salt", { login });
+    if (found.unknown) {
+      $("newUser").querySelector("p").textContent = `No account found for “${login}”. Are you new here?`;
+      $("newUser").hidden = false;
+      return;
+    }
+    if (!password) throw new Error("Enter your password.");
+    signedIn(await api("login", { login, key: await passwordKey(password, found.salt) }));
+  });
+};
+signupForm.onsubmit = e => {
+  e.preventDefault();
+  submitWith(signupForm, "Creating account...", async () => {
+    const username = signupForm.username.value.trim(), email = signupForm.email.value.trim().toLowerCase();
+    const password = signupForm.password.value;
+    if (!username) throw new Error("Choose a username.");
+    if (username.includes("@")) throw new Error("A username can't contain @.");
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Enter a valid email, like name@example.com.");
+    if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
+    if (password !== signupForm.confirm.value) throw new Error("The two passwords don't match.");
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+    signedIn(await api("signup", { username, email, salt, key: await passwordKey(password, salt) }));
+  });
+};
+function signedOut() {
+  keepToken(null);
+  state = null; waiting = null; chat = []; queue = [];
+  document.querySelectorAll("dialog[open]").forEach(d => d.close());
+  $("tubes").replaceChildren();
+  document.title = "Medi-Reminder";
+  showAuth("login");
+}
+
+// The pile of pills at the bottom of the login page.
+function drawPile() {
+  const outline = [[0, 178], [40, 150], [80, 95], [115, 55], [155, 32], [205, 36], [245, 50], [285, 48], [310, 70], [325, 115], [360, 150], [400, 172]];
+  const topAt = x => {
+    const i = Math.max(1, outline.findIndex(p => p[0] >= x));
+    const [a, b] = [outline[i - 1], outline[i]];
+    return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+  };
+  let seed = 11;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const colours = ["#c98a2b", "#f3cf86", "#4a20b0", "#fffffa", "#d9577c", "#b9a4ea"];
+  const pick = () => colours[Math.floor(rnd() * colours.length)];
+  let out = "";
+  for (let y = 40; y < 215; y += 14) {
+    for (let x = 4 + rnd() * 14; x < 400; x += 25) {
+      const px = Math.min(399, Math.max(1, x + rnd() * 10 - 5)), py = y + rnd() * 8 - 4;
+      if (py < topAt(px) + 8) continue;
+      const kind = rnd(), a = pick();
+      let b = pick(); if (b === a) b = "#fffffa";
+      const shape = kind < .62
+        ? `<rect x="-17" y="-8" width="34" height="16" rx="8" fill="${a}"/><path d="M0-8h9a8 8 0 0 1 0 16h-9z" fill="${b}"/><rect x="-17" y="-8" width="34" height="16" rx="8" fill="none" stroke="#0c1b4d" stroke-width="1.8"/>`
+        : `<circle r="11" fill="${a}" stroke="#0c1b4d" stroke-width="1.8"/><path d="M-6 0H6" stroke="#0c1b4d" stroke-width="1.8" stroke-linecap="round"/>`;
+      const delay = ((215 - y) / 215 * .7 + rnd() * .15).toFixed(2);
+      out += `<g class="drop" style="animation-delay:${delay}s"><g transform="translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${Math.floor(rnd() * 180)})">${shape}</g></g>`;
+    }
+  }
+  $("pile").innerHTML = `<svg viewBox="0 0 400 205">${out}</svg>`;
+}
+
+
+/* =====================================================================
+   3. DOSE TIMES (always in the device's time zone)
+   `handled` is the last scheduled dose already dealt with.
+   ===================================================================== */
+function doseStatus(t) {
+  const at = now(), off = state.offset, midnight = Math.floor((at + off) / 86400) * 86400 - off, slots = [];
+  for (let d = -1; d <= 2; d++) for (const x of t.times) {
+    const [h, m] = x.split(":").map(Number);
+    slots.push(midnight + d * 86400 + h * HOUR + m * 60);
+  }
+  slots.sort((a, b) => a - b);
+  const prev = slots.filter(s => s <= at).pop(), open = prev > t.handled;
+  const next = slots.find(s => s > Math.max(at, t.handled)) ?? slots.at(-1);
+  return { prev, next, due: open && at - prev <= HOUR, missed: open && at - prev > HOUR };
+}
+const local = s => new Date((s + state.offset) * 1000);
+const clock = s => local(s).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZone: "UTC" });
+const dayWord = s => {
+  const days = Math.floor((s + state.offset) / 86400) - Math.floor((now() + state.offset) / 86400);
+  return days === 0 ? "" : days === 1 ? " tomorrow" : ` on ${local(s).toLocaleDateString([], { weekday: "long", timeZone: "UTC" })}`;
+};
+function duration(sec) {
+  const min = Math.max(1, Math.ceil(sec / 60)), h = Math.floor(min / 60), m = min % 60;
+  return [h && `${h} hr`, m && `${m} min`].filter(Boolean).join(" ");
+}
+const pills = n => `${n} pill${n === 1 ? "" : "s"}`;
+const percent = t => Math.round(Math.min(1, t.left / t.holds) * 100);
+
+/* =====================================================================
+   4. MAIN PAGE
+   ===================================================================== */
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+function showMain() {
+  loginForm.reset(); signupForm.reset();
+  $("authScreen").hidden = true;
+  $("mainScreen").hidden = false;
+  drawChat();
+  render();
+  scrollTo(0, 0);
+}
+function render() {
+  if (!state) return;
+  $("hello").textContent = `Hi ${state.user.username}`;
+  $("tubes").replaceChildren(...state.tubes.map((t, i) => {
+    const wrap = el("section", "tube"), card = el("div", "card");
+    wrap.append(el("h2", "", `TUBE ${i + 1}`), card);
+    const head = el("div", "row"), edit = el("button", "icon");
+    edit.setAttribute("aria-label", `Edit tube ${i + 1}`);
+    edit.innerHTML = '<svg class="stroke" viewBox="0 0 24 24"><path d="M4 20l1-4.500L16.500 4a2.100 2.100 0 0 1 3 3L8.500 19z"/></svg>';
+    edit.onclick = () => openEditor(i);
+    head.append(el("p", "pill", t.name || "No pill yet"), edit);
+
+    const bar = el("div", "bar"), fill = el("i");
+    fill.style.width = (t.name ? percent(t) : 0) + "%";
+    bar.append(fill);
+    bar.setAttribute("role", "img");
+    bar.setAttribute("aria-label", t.name ? `Tube ${percent(t)}% full` : "Tube is empty");
+    const foot = el("div", "row foot"), low = t.name && percent(t) <= 20;
+    foot.append(el("p", "stock" + (low ? " low" : ""),
+      !t.name ? "Tube is empty" : `${percent(t)}% left, ${pills(t.left)}${low ? ". Refill soon" : ""}`), el("div", "buttons"));
+    card.append(head, el("div", "next"), bar, foot);
+    return wrap;
+  }));
+  tick();
+}
+// Runs every second. It touches only what changed, so keyboard focus stays put.
+function tick() {
+  if (!state) return;
+  const d = state.device, line = $("deviceText");
+  const ago = d?.lastSeen ? `last seen ${duration(now() - d.lastSeen)} ago` : "never connected";
+  const text = !reachable ? `Can't reach the server. Showing data from ${new Date(lastOk).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+    : !d ? "No device connected" : d.online ? `${d.id} is online` : `${d.id} is offline, ${ago}`;
+  if (line.textContent !== text) line.textContent = text;
+  $("deviceLine").className = !reachable || (d && !d.online) ? "bad" : d ? "good" : "";
+  $("connectNow").hidden = !!d;
+
+  let due = 0;
+  state.tubes.forEach((t, i) => {
+    const card = $("tubes").children[i]?.querySelector(".card");
+    if (!card) return;
+    let big = "Nothing scheduled", small = "Add a pill to start the countdown", warn = "", action = "add", isDue = false;
+    if (t.name) {
+      const s = doseStatus(t);
+      isDue = s.due;
+      if (s.due) { due++; big = "Due now"; small = `${pills(t.perDose)}, scheduled for ${clock(s.prev)}`; }
+      else {
+        big = duration(s.next - now());
+        small = `until ${pills(t.perDose)} at ${clock(s.next)}${dayWord(s.next)}`;
+        if (s.missed) warn = `${clock(s.prev)} dose not marked as taken`;
+      }
+      const near = s.due || s.next - now() <= HOUR;
+      action = t.alert ? "check" : waiting?.tube === i ? "wait" : near && d?.online && reachable && t.left >= t.perDose ? "dispense" : "taken";
+      if (t.alert) warn = t.alert;
+    }
+    card.classList.toggle("due", isDue);
+    const box = card.querySelector(".next"), key = big + small + warn;
+    if (box.dataset.key !== key) {
+      box.dataset.key = key;
+      box.replaceChildren(el("strong", "", big), el("span", "", small));
+      if (warn) box.append(el("span", "missed", warn));
+    }
+    const buttons = card.querySelector(".buttons");
+    if (buttons.dataset.key !== action) {
+      buttons.dataset.key = action;
+      const make = (label, fn, cls = "btn") => {
+        const b = el("button", cls, label);
+        b.setAttribute("aria-label", `${label}, tube ${i + 1}`);
+        fn ? b.onclick = () => fn(i, b) : b.disabled = true;
+        return b;
+      };
+      buttons.replaceChildren(...{
+        add: () => [make("Add a pill", openEditor)],
+        check: () => [make("I've checked it", confirmChecked)],
+        wait: () => [make("Dispensing...")],
+        dispense: () => [make("Already taken", markTaken, "link"), make("Dispense", dispense)],
+        taken: () => [make("Taken", markTaken)],
+      }[action]());
+    }
+  });
+  document.title = due ? `(${due}) Pill due now` : "Medi-Reminder";
+}
+async function act(button, action, data, done) {
+  button.disabled = true;
+  try { useState(await api(action, data)); if (done) toast(done); }
+  catch (e) { if (state) toast(e.message); }
+  button.disabled = false;
+}
+async function markTaken(i, button) {
+  const t = state.tubes[i], s = doseStatus(t);
+  const early = !s.due && !s.missed && s.next - now() > HOUR;
+  const ok = await ask(early
+    ? `Your next ${t.name} dose isn't until ${clock(s.next)}${dayWord(s.next)}. Record an extra dose now?`
+    : `Record ${pills(t.perDose)} of ${t.name} as taken?`, "Record it");
+  if (ok) act(button, "taken", { tube: i + 1, extra: early }, "Recorded.");
+}
+async function confirmChecked(i, button) {
+  const t = state.tubes[i];
+  if (await ask(`Tube ${i + 1}: ${t.alert} If you've checked it and have the right number of pills, this marks the dose as done.`, "Mark as done"))
+    act(button, "taken", { tube: i + 1 }, "Marked as done. Edit the tube if the number of pills is wrong.");
+}
+// Sends the command, then waits for the device to report back.
+let waiting = null;
+async function dispense(i, button) {
+  const t = state.tubes[i];
+  if (!await ask(`Dispense ${pills(t.perDose)} of ${t.name} now? Someone should be at the device to take it.`, "Dispense")) return;
+  button.disabled = true;
+  try {
+    const s = await api("dispense", { tube: i + 1 });
+    waiting = { tube: i, handled: t.handled, until: Date.now() + 90000 };
+    useState(s);
+    nextPoll = Date.now() + 3000;
+  } catch (e) { if (state) toast(e.message); }
+  button.disabled = false;
+}
+function checkDispense() {
+  if (!waiting) return;
+  const t = state.tubes[waiting.tube];
+  if (t.handled > waiting.handled) toast(`${t.name} dispensed.`);
+  else if (t.alert) toast(`Check tube ${waiting.tube + 1}. ${t.alert}`);
+  else if (Date.now() > waiting.until) toast("The device didn't report back. Check the tray before trying again.");
+  else return;
+  waiting = null;
+}
+function ask(text, yes) {
+  const d = $("confirm");
+  $("confirmText").textContent = text;
+  $("confirmYes").textContent = yes;
+  d.returnValue = "no";
+  d.showModal();
+  return new Promise(done => d.addEventListener("close", () => done(d.returnValue === "yes"), { once: true }));
+}
+let toastTimer;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  // Show it above an open pop-up too.
+  ([...document.querySelectorAll("dialog[open]")].pop() || document.body).append(t);
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, 7000);
+}
+
+/* =====================================================================
+   5. EDITING A TUBE (by hand, or filled in by the chatbot)
+   ===================================================================== */
+const editForm = $("editForm");
+let editing = null, queue = [];
+
+function openEditor(tube, patch) {
+  editing = { tube, patch: patch?.tube ? patch : null };
+  fillEditor();
+  $("editor").showModal();
+}
+function fillEditor() {
+  const { tube, patch } = editing, old = state.tubes[tube], v = { ...old, ...patch };
+  if (v.left > v.holds) v.holds = v.left;
+  let note = "";
+  if (patch) {
+    note = "Check this before saving. Shaded boxes are what the assistant filled in.";
+    if (old.name && patch.name && patch.name.toLowerCase() !== old.name.toLowerCase())
+      note += ` Anything not shaded is still from ${old.name}.`;
+  }
+  $("editTitle").textContent = patch ? "Is this right?" : `Edit tube ${tube + 1}`;
+  $("editNote").textContent = note; $("editNote").hidden = !note;
+  $("tubeChoice").hidden = !patch;
+  editForm.tube.value = String(tube);
+  for (const f of ["name", "perDose", "left", "holds"]) editForm[f].value = v[f];
+  $("times").replaceChildren(); v.times.forEach(addTimeRow);
+  editForm.querySelectorAll("[data-f]").forEach(n => n.classList.toggle("changed", patch?.[n.dataset.f] != null));
+  showError(editForm);
+}
+function addTimeRow(value = "") {
+  const row = el("div"), input = el("input"), del = el("button", "icon");
+  input.type = "time"; input.value = value; input.setAttribute("aria-label", "Time");
+  del.type = "button"; del.setAttribute("aria-label", "Remove this time");
+  del.innerHTML = '<svg class="stroke" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  del.onclick = () => row.remove();
+  row.append(input, del);
+  $("times").append(row);
+  return input;
+}
+$("addTime").onclick = () => addTimeRow().focus();
+editForm.querySelectorAll("[name=tube]").forEach(r => r.onchange = () => { editing.tube = +r.value; fillEditor(); });
+$("cancelEdit").onclick = () => $("editor").close();
+$("editor").addEventListener("close", () => {
+  const p = queue.shift();
+  if (p && state) openEditor(p.tube - 1, p);
+});
+editForm.onsubmit = e => {
+  e.preventDefault();
+  const num = f => editForm[f].value === "" ? NaN : +editForm[f].value;
+  const v = {
+    tube: editing.tube + 1, name: editForm.name.value.trim(), perDose: num("perDose"), left: num("left"), holds: num("holds"),
+    times: [...new Set([...$("times").querySelectorAll("input")].map(i => i.value).filter(Boolean))].sort(),
+  };
+  submitWith(editForm, "Saving...", async () => {
+    if (!v.name) throw new Error("Enter the pill name.");
+    if (!Number.isInteger(v.perDose) || v.perDose < 1 || v.perDose > 10) throw new Error("Pills each time must be a whole number from 1 to 10.");
+    if (!v.times.length) throw new Error("Add at least one time.");
+    if (v.times.length > 8) throw new Error("Use up to 8 times a day.");
+    if (!Number.isInteger(v.left) || v.left < 0) throw new Error("Enter how many pills are left.");
+    if (!Number.isInteger(v.holds) || v.holds < 1) throw new Error("Enter how many pills the tube holds.");
+    if (v.left > v.holds) throw new Error("Pills left can't be more than pills when full.");
+    useState(await api("saveTube", v));
+    $("editor").close();
+    toast(`Tube ${v.tube} saved.`);
+  });
+};
+
+/* =====================================================================
+   6. CHATBOT
+   ===================================================================== */
+let chat = [], thinking = false;
+function drawChat(extra) {
+  const items = extra ? [...chat, { role: "model", text: extra }] : chat;
+  $("chat").hidden = !items.length;
+  $("chat").replaceChildren(...items.slice(-12).map(m => el("p", m.role === "user" ? "me" : "bot", m.text)));
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+async function send(text, file) {
+  if (thinking || !state) return;
+  thinking = true;
+  chat.push({ role: "user", text });
+  drawChat("Thinking...");
+  const owner = token;
+  try {
+    const r = await api("chat", { messages: chat.slice(-8), file });
+    if (token !== owner) return;
+    chat.push({ role: "model", text: r.reply || "Check the form, then save." });
+    drawChat();
+    if (r.changes.length && !document.querySelector("dialog[open]")) {
+      queue = r.changes.slice(1);
+      openEditor(r.changes[0].tube - 1, r.changes[0]);
+    }
+  } catch (e) {
+    if (token === owner) { chat.pop(); drawChat(e.message); if (!file) $("askInput").value ||= text; }
+  } finally { thinking = false; }
+}
+$("askForm").onsubmit = e => {
+  e.preventDefault();
+  const text = $("askInput").value.trim();
+  if (!text || thinking) return;
+  $("askInput").value = "";
+  send(text);
+};
+
+// Photos are made smaller first. Word and text files are read here and sent as text.
+const base64 = blob => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(",")[1]);
+  r.onerror = no;
+  r.readAsDataURL(blob);
+});
+async function readFile(file) {
+  const name = file.name.toLowerCase();
+  if (file.type.startsWith("image/")) {
+    const pic = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(pic.width, pic.height));
+    const c = el("canvas");
+    c.width = Math.round(pic.width * k); c.height = Math.round(pic.height * k);
+    c.getContext("2d").drawImage(pic, 0, 0, c.width, c.height);
+    return { file: { type: "image/jpeg", data: await base64(await new Promise(r => c.toBlob(r, "image/jpeg", .85))) } };
+  }
+  if (name.endsWith(".pdf")) {
+    if (file.size > 8e6) throw new Error("That file is too big. Use one under 8 MB.");
+    return { file: { type: "application/pdf", data: await base64(file) } };
+  }
+  if (name.endsWith(".docx")) {
+    if (!window.mammoth) await new Promise((ok, no) => {
+      const s = el("script");
+      s.src = "https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js";
+      s.onload = ok; s.onerror = () => no(new Error("I couldn't open that Word file. Check your internet connection."));
+      document.head.append(s);
+    });
+    return { text: (await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() })).value };
+  }
+  if (name.endsWith(".txt")) return { text: await file.text() };
+  throw new Error("I can read photos, PDF, Word (.docx) and .txt files.");
+}
+$("attach").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const file = $("file").files[0], note = $("askInput").value.trim();
+  $("file").value = "";
+  if (!file || thinking) return;
+  try {
+    const r = await readFile(file);
+    $("askInput").value = "";
+    send(`${note || "Read this and fill in the tube."} [${file.name}]${r.text ? "\n\n" + r.text.slice(0, 3500) : ""}`, r.file);
+  } catch (e) { drawChat(e.message && e.name === "Error" ? e.message : "I couldn't open that file. Try another photo or PDF."); }
+};
+
+// Voice
+const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+let listening = null;
+$("mic").onclick = () => {
+  if (!Speech) return drawChat("Voice isn't supported in this browser. Try Chrome, Edge or Safari, or type instead.");
+  if (listening) return listening.stop();
+  const r = listening = new Speech();
+  r.lang = $("voiceLang").value;
+  r.interimResults = true;
+  let heard = "", failed = false;
+  $("mic").classList.add("listening"); $("mic").setAttribute("aria-pressed", "true");
+  drawChat("Listening...");
+  r.onresult = e => { heard = [...e.results].map(x => x[0].transcript).join(" "); $("askInput").value = heard; };
+  r.onerror = e => {
+    failed = true;
+    drawChat(e.error === "not-allowed" ? "Allow the microphone in your browser to use voice." : "I didn't catch that. Tap the microphone and try again.");
+  };
+  r.onend = () => {
+    listening = null;
+    $("mic").classList.remove("listening"); $("mic").setAttribute("aria-pressed", "false");
+    if (heard && state) { $("askInput").value = ""; send(heard); }
+    else if (!failed) drawChat("I didn't hear anything. Tap the microphone and try again.");
+  };
+  r.start();
+};
+
+/* =====================================================================
+   7. ACCOUNT: DEVICE, WHATSAPP, TELEGRAM, HISTORY
+   ===================================================================== */
+function fillAccount() {
+  const { user, device } = state;
+  $("accName").textContent = user.username;
+  $("accEmail").textContent = user.email;
+  $("deviceNow").textContent = device ? `Connected to ${device.id}.` : "Enter the ID and key from your Medi-Reminder device.";
+  $("pairFields").hidden = !!device; $("unpair").hidden = !device;
+  $("waForm").phone.value = user.waPhone;
+  $("waForm").key.placeholder = user.waPhone ? "Saved" : "";
+  $("tgNow").textContent = user.telegram ? "Connected. Reminders and a copy of your history go to Telegram."
+    : "Get reminders and a copy of your history in Telegram.";
+  $("tgStart").hidden = user.telegram; $("tgOff").hidden = !user.telegram;
+  if (user.telegram) $("tgSteps").hidden = true;
+}
+function openAccount() {
+  $("tgSteps").hidden = true;
+  $("pairForm").reset(); $("waForm").reset();
+  showError($("pairForm")); showError($("waForm"));
+  $("historyList").replaceChildren();
+  fillAccount();
+  $("account").showModal();
+}
+$("avatar").onclick = openAccount;
+$("connectNow").onclick = openAccount;
+$("closeAccount").onclick = () => $("account").close();
+$("pairForm").onsubmit = e => {
+  e.preventDefault();
+  submitWith($("pairForm"), "Connecting...", async () => {
+    const f = $("pairForm");
+    if (!f.deviceId.value.trim() || !f.key.value.trim()) throw new Error("Enter both the device ID and the key.");
+    useState(await api("pair", { deviceId: f.deviceId.value, key: f.key.value }));
+    f.reset(); fillAccount();
+  });
+};
+$("unpair").onclick = async () => {
+  if (await ask("Disconnect this device? It will clear its schedule and stop its alarms.", "Disconnect")) {
+    await act($("unpair"), "unpair", {}, "Device disconnected."); if (state) fillAccount();
+  }
+};
+$("waForm").onsubmit = e => {
+  e.preventDefault();
+  submitWith($("waForm"), "Saving...", async () => {
+    useState(await api("whatsapp", { phone: $("waForm").phone.value, key: $("waForm").key.value }));
+    $("waForm").key.value = ""; fillAccount();
+    toast(state.user.waPhone ? "WhatsApp saved. Press “Send a test” to check it." : "WhatsApp reminders are off.");
+  });
+};
+async function telegramStep(button) {
+  button.disabled = true;
+  try {
+    const s = await api("telegram");
+    useState(s); fillAccount();
+    if (!s.user.telegram) {
+      if (button === $("tgCheck")) toast("Not connected yet. Press Start in Telegram first.");
+      $("tgLink").href = s.link; $("tgSteps").hidden = false; $("tgStart").hidden = true;
+    }
+  } catch (e) { if (state) toast(e.message); }
+  button.disabled = false;
+}
+$("tgStart").onclick = () => telegramStep($("tgStart"));
+$("tgCheck").onclick = () => telegramStep($("tgCheck"));
+$("tgOff").onclick = async () => { await act($("tgOff"), "telegram", { off: true }, "Telegram is off."); if (state) fillAccount(); };
+$("test").onclick = async () => {
+  $("test").disabled = true;
+  try { toast((await api("test")).message); } catch (e) { if (state) toast(e.message); }
+  $("test").disabled = false;
+};
+$("showHistory").onclick = async () => {
+  const b = $("showHistory"), list = $("historyList");
+  b.disabled = true;
+  try {
+    const rows = (await api("history")).history;
+    list.replaceChildren(...rows.map(r => {
+      const li = el("li"), what = r.event[0].toUpperCase() + r.event.slice(1);
+      li.append(el("b", "", `${what}: ${r.pill}`), el("small", "", `${r.time}, tube ${r.tube}${r.pills ? `, ${pills(+r.pills)}` : ""}, ${r.left} left`));
+      return li;
+    }));
+    if (!rows.length) list.append(el("li", "", "Nothing recorded yet."));
+  } catch (e) { if (state) toast(e.message); }
+  b.disabled = false;
+};
+$("logout").onclick = () => { api("logout").catch(() => {}); signedOut(); };
+
+/* ---------- Start ---------- */
+(async () => {
+  if (!token) return showAuth("login");
+  $("loading").hidden = false;
+  try { const s = await api("state"); useState(s); showMain(); }
+  catch (e) { showAuth("login"); if (e.code !== "login") showError(loginForm, e.message); }
+  $("loading").hidden = true;
+})();
+</script>
+</body>
+</html>
