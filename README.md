@@ -2,7 +2,7 @@
 
 A smart pill dispenser with two tubes, and a website to control it from anywhere. The device reminds you when a dose is due, drops the pills, counts them, and keeps the website up to date.
 
-**Website:** https://YOUR-USERNAME.github.io/medi-reminder/
+**Website:** https://ayla-arch.github.io/medi-reminder/
 
 > **Prototype only.** This is a student project, not a medical device. Test it with sweets or empty capsules, not real medicine.
 
