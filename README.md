@@ -86,5 +86,5 @@ HTML, CSS and JavaScript · Google Apps Script and Google Sheets · Arduino (C++
 
 ## Team
 
-- YOUR NAME
-- YOUR SCHOOL OR UNIVERSITY
+- Nur Alya Najiha
+- University Teknologi Malaysia
