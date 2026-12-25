@@ -225,6 +225,7 @@ a { color: var(--violet); font-weight: 600; }
       <button type="button" class="btn" data-go="signup">Create new account</button>
     </div>
     <button class="btn" type="submit">Login</button>
+    <p class="switch"><button type="button" class="link" data-go="forgot">Forgot password?</button></p>
     <p class="switch">New user? <button type="button" class="link" data-go="signup">Sign up</button></p>
   </form>
 
@@ -242,6 +243,30 @@ a { color: var(--violet); font-weight: 600; }
     <p class="error" role="alert" hidden></p>
     <button class="btn" type="submit">Sign up</button>
     <p class="switch">Already have an account? <button type="button" class="link" data-go="login">Login</button></p>
+  </form>
+
+  <form class="auth" id="forgotForm" novalidate hidden>
+    <p class="intro">Reset your password</p>
+    <p>I'll send a 6-digit code to the Telegram account you connected.</p>
+    <label class="field"><span>Email or username</span>
+      <input name="login" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+    <p class="error" role="alert" hidden></p>
+    <button class="btn" type="submit">Send code</button>
+    <p class="switch"><button type="button" class="link" data-go="login">Back to login</button></p>
+  </form>
+
+  <form class="auth" id="resetForm" novalidate hidden>
+    <p class="intro">Check Telegram for your code</p>
+    <label class="field"><span>6-digit code</span>
+      <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+    <div class="field password"><span id="rpw">New password (at least 8 characters)</span>
+      <input name="password" type="password" autocomplete="new-password" aria-labelledby="rpw">
+      <button type="button" class="link" data-show>Show</button></div>
+    <label class="field"><span>Repeat new password</span>
+      <input name="confirm" type="password" autocomplete="new-password"></label>
+    <p class="error" role="alert" hidden></p>
+    <button class="btn" type="submit">Save new password</button>
+    <p class="switch">No code? <button type="button" class="link" data-go="forgot">Send another</button></p>
   </form>
 
   <div class="pile" id="pile" aria-hidden="true"></div>
@@ -440,7 +465,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) next
 /* =====================================================================
    2. LOGIN AND SIGN UP
    ===================================================================== */
-const loginForm = $("loginForm"), signupForm = $("signupForm");
+const loginForm = $("loginForm"), signupForm = $("signupForm"), forgotForm = $("forgotForm"), resetForm = $("resetForm");
 const toHex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
 
 // The password never leaves this page. Only a key made from it does.
@@ -458,10 +483,11 @@ function showError(form, text) {
 function showAuth(which) {
   $("mainScreen").hidden = true;
   $("authScreen").hidden = false;
-  loginForm.hidden = which !== "login";
-  signupForm.hidden = which !== "signup";
+  for (const form of [loginForm, signupForm, forgotForm, resetForm]) {
+    form.hidden = form.id !== which + "Form";
+    showError(form);
+  }
   $("newUser").hidden = true;
-  showError(loginForm); showError(signupForm);
   if (!$("pile").firstChild) drawPile();
 }
 document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
@@ -470,6 +496,9 @@ document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
   if (b.dataset.go === "signup") {
     if (typed) signupForm[typed.includes("@") ? "email" : "username"].value = typed;
     signupForm.username.focus();
+  } else if (b.dataset.go === "forgot") {
+    if (typed) forgotForm.login.value = typed;
+    forgotForm.login.focus();
   } else loginForm.login.focus();
 });
 document.querySelectorAll("[data-show]").forEach(b => b.onclick = () => {
@@ -518,6 +547,31 @@ signupForm.onsubmit = e => {
     if (password !== signupForm.confirm.value) throw new Error("The two passwords don't match.");
     const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
     signedIn(await api("signup", { username, email, salt, key: await passwordKey(password, salt) }));
+  });
+};
+let resetting = "";
+forgotForm.onsubmit = e => {
+  e.preventDefault();
+  submitWith(forgotForm, "Sending code...", async () => {
+    const login = forgotForm.login.value.trim();
+    if (!login) throw new Error("Enter your email or username.");
+    await api("forgot", { login });
+    resetting = login;
+    resetForm.reset();
+    showAuth("reset");
+    resetForm.code.focus();
+  });
+};
+resetForm.onsubmit = e => {
+  e.preventDefault();
+  submitWith(resetForm, "Saving...", async () => {
+    const code = resetForm.code.value.trim(), password = resetForm.password.value;
+    if (!/^\d{6}$/.test(code)) throw new Error("Enter the 6-digit code from Telegram.");
+    if (password.length < 8) throw new Error("Use at least 8 characters for your password.");
+    if (password !== resetForm.confirm.value) throw new Error("The two passwords don't match.");
+    const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+    signedIn(await api("reset", { login: resetting, code, salt, key: await passwordKey(password, salt) }));
+    toast("Your password is changed.");
   });
 };
 function signedOut() {
@@ -597,7 +651,7 @@ function el(tag, cls, text) {
   return n;
 }
 function showMain() {
-  loginForm.reset(); signupForm.reset();
+  for (const form of [loginForm, signupForm, forgotForm, resetForm]) form.reset();
   $("authScreen").hidden = true;
   $("mainScreen").hidden = false;
   drawChat();
@@ -677,7 +731,7 @@ function tick() {
       buttons.replaceChildren(...{
         add: () => [make("Add a pill", openEditor)],
         check: () => [make("I've checked it", confirmChecked)],
-        wait: () => [make("Dispensing...")],
+        wait: () => [make("Press the button on the device")],
         dispense: () => [make("Already taken", markTaken, "link"), make("Dispense", dispense)],
         taken: () => [make("Taken", markTaken)],
       }[action]());
@@ -708,11 +762,11 @@ async function confirmChecked(i, button) {
 let waiting = null;
 async function dispense(i, button) {
   const t = state.tubes[i];
-  if (!await ask(`Dispense ${pills(t.perDose)} of ${t.name} now? Someone should be at the device to take it.`, "Dispense")) return;
+  if (!await ask(`Allow ${pills(t.perDose)} of ${t.name} now? The device will beep, and someone there must press its button within 5 minutes to get the pills.`, "Allow")) return;
   button.disabled = true;
   try {
     const s = await api("dispense", { tube: i + 1 });
-    waiting = { tube: i, handled: t.handled, until: Date.now() + 90000 };
+    waiting = { tube: i, handled: t.handled, until: Date.now() + 330000 };
     useState(s);
     nextPoll = Date.now() + 3000;
   } catch (e) { if (state) toast(e.message); }
@@ -723,7 +777,7 @@ function checkDispense() {
   const t = state.tubes[waiting.tube];
   if (t.handled > waiting.handled) toast(`${t.name} dispensed.`);
   else if (t.alert) toast(`Check tube ${waiting.tube + 1}. ${t.alert}`);
-  else if (Date.now() > waiting.until) toast("The device didn't report back. Check the tray before trying again.");
+  else if (Date.now() > waiting.until) toast("No dose was reported. Check the device's cup before trying again.");
   else return;
   waiting = null;
 }
@@ -850,7 +904,7 @@ $("askForm").onsubmit = e => {
   send(text);
 };
 
-// Photos are made smaller first. Word and text files are read here and sent as text.
+// Photos are made smaller first. PDF, Word and text files are read here and sent as text.
 const base64 = blob => new Promise((ok, no) => {
   const r = new FileReader();
   r.onload = () => ok(r.result.split(",")[1]);
@@ -867,8 +921,20 @@ async function readFile(file) {
     return { file: { type: "image/jpeg", data: await base64(await new Promise(r => c.toBlob(r, "image/jpeg", .85))) } };
   }
   if (name.endsWith(".pdf")) {
-    if (file.size > 8e6) throw new Error("That file is too big. Use one under 8 MB.");
-    return { file: { type: "application/pdf", data: await base64(file) } };
+    const base = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/";
+    const pdfjs = await import(base + "pdf.min.mjs");
+    pdfjs.GlobalWorkerOptions.workerSrc = base + "pdf.worker.min.mjs";
+    const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    let text = "";
+    for (let p = 1; p <= Math.min(doc.numPages, 5); p++)
+      text += (await (await doc.getPage(p)).getTextContent()).items.map(i => i.str + (i.hasEOL ? "\n" : " ")).join("") + "\n";
+    if (text.trim().length > 20) return { text };
+    // A scanned PDF has no text in it, so send its first page as a picture.
+    const page = await doc.getPage(1), size = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: 1600 / Math.max(size.width, size.height) }), c = el("canvas");
+    c.width = Math.round(viewport.width); c.height = Math.round(viewport.height);
+    await page.render({ canvasContext: c.getContext("2d"), viewport }).promise;
+    return { file: { type: "image/jpeg", data: await base64(await new Promise(r => c.toBlob(r, "image/jpeg", .85))) } };
   }
   if (name.endsWith(".docx")) {
     if (!window.mammoth) await new Promise((ok, no) => {
